@@ -89,6 +89,13 @@ class Server
 		Channel& addChannel(const std::string& name);
 		void removeChannel(const std::string &name);
 
+		// Senha recebida em argv: o PASS (#11) compara com ela
+		const std::string&	getPassword() const;
+
+		// Procura um cliente pelo nick, sem diferenciar maiusculas de
+		// minusculas (#12). NULL se ninguem tem esse nick
+		Client	*getClient(const std::string& nickname);
+
 		void run();
 
 		// Handler de SIGINT, instalado em main(): só levanta _stop

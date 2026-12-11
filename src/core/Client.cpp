@@ -18,7 +18,7 @@ const size_t	Client::MAX_LINE;
 
 // começa com o buffer de entrada vazio, sem nickname e sem registro
 Client::Client(int fd, const std::string &host)
-	: _fd(fd), _host(host), _in(), _registered(false)
+	: _fd(fd), _host(host), _in(), _registered(false), _passOk(false)
 {
 }
 
@@ -47,6 +47,11 @@ const std::string	&Client::getNickname() const
 	return (_nickname);
 }
 
+void	Client::setNickname(const std::string &nickname)
+{
+	_nickname = nickname;
+}
+
 // vazio até o comando USER (issue #13) preencher _username.
 // o Channel usa para enviar mensagens de aviso
 const std::string	&Client::getUsername() const
@@ -54,10 +59,61 @@ const std::string	&Client::getUsername() const
 	return (_username);
 }
 
+// vazio até o comando USER (issue #13) preencher _realname
+const std::string	&Client::getRealname() const
+{
+	return (_realname);
+}
+
+// quem valida os parametros do USER e o comando: aqui so se guarda
+void	Client::setUser(const std::string &username, const std::string &realname)
+{
+	_username = username;
+	_realname = realname;
+}
+
+// identifica o autor de uma mensagem repassada, por exemplo
+// ":alice!auser@127.0.0.1 NICK :bob". ja vem com o ':' na frente
+std::string	Client::prefix() const
+{
+	return (":" + _nickname + "!" + _username + "@" + _host);
+}
+
 // o dispatch do Server consulta isto antes de cada comando que exige registro
 bool	Client::isRegistered() const
 {
 	return (_registered);
+}
+
+// chamado pelo welcome (issue #14) quando PASS, NICK e USER ja chegaram.
+// nao ha caminho de volta: um cliente registrado so deixa de o ser ao sair
+void	Client::setRegistered()
+{
+	_registered = true;
+}
+
+// o PASS (issue #11) e o unico que muda isto. o welcome (issue #14) so
+// acontece com isto em true
+bool	Client::isPassOk() const
+{
+	return (_passOk);
+}
+
+void	Client::setPassOk(bool ok)
+{
+	_passOk = ok;
+}
+
+// todas as respostas numericas saem daqui, para o formato ser um so:
+// ":ircserv", o codigo, o nick de quem recebe ("*" se ainda nao tem) e o
+// resto, que cada comando monta
+void	Client::reply(const std::string &code, const std::string &params)
+{
+	std::string	target = _nickname;
+
+	if (target.empty())
+		target = "*";
+	sendMessage(":ircserv " + code + " " + target + " " + params);
 }
 
 // provisorio: ainda nao existe buffer de saida (issue #6), então a mensagem é
