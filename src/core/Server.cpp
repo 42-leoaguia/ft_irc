@@ -16,6 +16,9 @@
 #include "Message.hpp"
 #include "Replies.hpp"
 #include "Command.hpp"
+#include "Pass.hpp"
+#include "Nick.hpp"
+#include "User.hpp"
 #include "Join.hpp"
 #include "Topic.hpp"
 #include "Part.hpp"
@@ -23,6 +26,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <cstring>
+#include <cctype>		// std::tolower
 #include <new>			// std::bad_alloc
 #include <utility>		// std::make_pair
 
@@ -79,6 +83,9 @@ USER, QUIT e PING passam com false, o resto recebe 451 antes do registro.
 */
 void	Server::initCommands()
 {
+	addCommand("PASS", new Pass(), false);
+	addCommand("NICK", new Nick(), false);
+	addCommand("USER", new User(), false);
 	addCommand("JOIN", new Join(), true);
 	addCommand("PART", new Part(), true);
 	addCommand("TOPIC", new Topic(), true);
@@ -481,6 +488,49 @@ Channel& Server::addChannel(const std::string& name)
 void Server::removeChannel(const std::string &name)
 {
 	_channels.erase(name);
+}
+
+const std::string&	Server::getPassword() const
+{
+	return (_password);
+}
+
+/*
+sameNick(): Compara dois nicks sem diferenciar maiusculas de minusculas:
+"Alice" e "alice" sao o mesmo nick (issue #12)
+*/
+static bool	sameNick(const std::string &a, const std::string &b)
+{
+	if (a.size() != b.size())
+		return (false);
+	for (size_t i = 0; i < a.size(); ++i)
+	{
+		// tolower() so aceita valores de unsigned char: um char negativo
+		// (byte acima de 127) seria comportamento indefinido
+		if (std::tolower(static_cast<unsigned char>(a[i]))
+			!= std::tolower(static_cast<unsigned char>(b[i])))
+			return (false);
+	}
+	return (true);
+}
+
+/*
+getClient(): Procura entre todos os clientes conectados, registrados ou nao:
+um nick ja escolhido por quem ainda esta a meio do registro tambem tem dono.
+*/
+Client	*Server::getClient(const std::string& nickname)
+{
+	std::map<int, Client*>::iterator	it;
+
+	// Quem ainda nao mandou NICK tem o nick vazio: "" nao e nick de ninguem
+	if (nickname.empty())
+		return (NULL);
+	for (it = _clients.begin(); it != _clients.end(); ++it)
+	{
+		if (sameNick(it->second->getNickname(), nickname))
+			return (it->second);
+	}
+	return (NULL);
 }
 
 /*

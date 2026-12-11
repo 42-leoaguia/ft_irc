@@ -24,7 +24,8 @@ o client só guarda dados: quem chama recv(), send() e close() é sempre o Serve
 o que ele guarda hoje:
 - o fd e o IP da conexão;
 - o buffer de entrada (_in), onde os bytes esperam até formar uma linha;
-- o nickname, que o comando NICK vai preencher (issue #12).
+- o registro (issues #11 a #14): se o PASS veio com a senha certa, o nickname
+  do NICK, o username e o realname do USER, e se o welcome ja foi enviado.
 */
 class Client
 {
@@ -45,9 +46,37 @@ public:
 	const std::string	&getNickname() const;   // usado pelo Channel
 	const std::string	&getUsername() const;   // usado pelo Channel
 
+	// quem valida o nick (caracteres, tamanho, se ja tem dono) e o comando
+	// NICK (issue #12): aqui so se guarda
+	void				setNickname(const std::string &nickname);
+
+	// o comando USER (issue #13) preenche os dois de uma vez. o realname e
+	// o texto livre do fim do USER, por exemplo "Alice Silva"
+	const std::string	&getRealname() const;
+	void				setUser(const std::string &username,
+							const std::string &realname);
+
+	// ":nick!user@host" (contrato 4.4 do RULES.md): o prefixo das mensagens
+	// deste cliente que o servidor repassa aos outros
+	std::string			prefix() const;
+
 	// false ate o registro terminar (welcome, issue #14). antes disso o
 	// dispatch so aceita PASS, NICK, USER, QUIT e PING: o resto recebe 451
 	bool				isRegistered() const;
+	// so o welcome (issue #14) chama isto, e uma unica vez por cliente
+	void				setRegistered();
+
+	// true depois de um PASS com a senha certa (issue #11). enquanto for
+	// false, NICK e USER nao completam o registro
+	bool				isPassOk() const;
+	void				setPassOk(bool ok);
+
+	// envia uma resposta numerica do servidor a este cliente:
+	//   ":ircserv <code> <nick> <params>"
+	// o <nick> e "*" enquanto o cliente nao tem um (RFC 2812). exemplo:
+	//   reply(ERR_NICKNAMEINUSE, "david :Nickname is already in use")
+	//   -> ":ircserv 433 * david :Nickname is already in use"
+	void				reply(const std::string &code, const std::string &params);
 
 	// TODO issue #6: vira queue(). por enquanto não envia nada
 	void	sendMessage(const std::string &msg);
@@ -73,7 +102,9 @@ private:
 	std::string	_in;		// bytes que ainda não formaram uma linha completa
 	//issue #18 - added username field and empty getter function needed for the issue 18 tests.
 	std::string _username;
+	std::string	_realname;	// preenchido pelo USER (issue #13)
 	bool		_registered;	// vira true no welcome (issue #14)
+	bool		_passOk;		// vira true no PASS com a senha certa (issue #11)
 };
 
 #endif
